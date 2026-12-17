@@ -1,0 +1,32 @@
+name: limited-trial
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '*/15 * * * *'
+jobs:
+  limited:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Limited generator (no products, no secrets)
+        run: |
+          python3 - <<'PY'
+          import json, datetime
+          topics=["how to check a product label","how to read a guarantee","how to compare two prices"]
+          day=datetime.datetime.utcnow().timetuple().tm_yday
+          pkg={"topic":topics[day%len(topics)],"generated_at":datetime.datetime.utcnow().isoformat()+"Z","mode":"limited-trial"}
+          open("package.json","w").write(json.dumps(pkg,indent=2))
+          print(pkg)
+          PY
+      - name: Install ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Test render
+        run: |
+          ffmpeg -y -f lavfi -i testsrc2=size=1280x720:rate=25:duration=5 -f lavfi -i sine=frequency=440:duration=5 -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest trial-render.mp4
+          ffprobe -v error -show_entries format=duration,size -of default=noprint_wrappers=1 trial-render.mp4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: limited-trial
+          path: |
+            package.json
+            trial-render.mp4
